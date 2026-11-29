@@ -1,0 +1,138 @@
+public class Regressao {
+
+    public static double correlacao(double[] x, double[] y) {
+        int n = x.length;
+        double sx = 0;
+        double sy = 0;
+        double sxy = 0;
+        double sx2 = 0;
+        double sy2 = 0;
+        for (int i = 0; i < n; i++) {
+            sx = sx + x[i];
+            sy = sy + y[i];
+            sxy = sxy + x[i] * y[i];
+            sx2 = sx2 + x[i] * x[i];
+            sy2 = sy2 + y[i] * y[i];
+        }
+        double r = (n * sxy - sx * sy) / (Math.sqrt(n * sx2 - sx * sx) * Math.sqrt(n * sy2 - sy * sy));
+        System.out.println("Correlação de Pearson");
+        System.out.println("Número de pares (n): " + n);
+        System.out.println("r = " + f(r));
+        System.out.println("Classificação: " + classificar(r));
+        System.out.println();
+        return r;
+    }
+
+    public static double[] testeCorrelacao(double r, int n, double significancia, int tipo) {
+        double estat = (r * Math.sqrt(n - 2)) / Math.sqrt(1 - r * r);
+        System.out.println("Teste para o coeficiente de correlação populacional");
+        return TestesHipoteses.concluir("rho", "0", tipo, "t", n - 2, 0, estat, significancia);
+    }
+
+    public static double[] regressaoLinear(double[] x, double[] y) {
+        double[] c = coeficientes(x, y);
+        System.out.println("Regressão linear simples");
+        System.out.println("Número de pares (n): " + x.length);
+        System.out.println("b0 (intercepto): " + f(c[0]));
+        System.out.println("b1 (inclinação): " + f(c[1]));
+        System.out.println("Equação da reta: Y = " + f(c[0]) + " + (" + f(c[1]) + ") * X");
+        System.out.println("SQTot: " + f(c[2]));
+        System.out.println("SQE: " + f(c[3]));
+        System.out.println("R²: " + f(c[4]));
+        System.out.println("Coeficiente de correlação (r): " + f(c[5]));
+        System.out.println(f(c[4] * 100) + "% da variabilidade de Y é explicada por X");
+        System.out.println();
+        return c;
+    }
+
+    public static double previsao(double[] x, double[] y, double x0) {
+        double[] c = coeficientes(x, y);
+        double y0 = c[0] + c[1] * x0;
+        System.out.println("Previsão pela reta Y = " + f(c[0]) + " + (" + f(c[1]) + ") * X");
+        System.out.println("Para X = " + f(x0) + ", Y previsto = " + f(y0));
+        System.out.println();
+        return y0;
+    }
+
+    public static double[] testeInclinacao(double[] x, double[] y, double significancia, int tipo) {
+        double[] c = coeficientes(x, y);
+        double estat = c[1] / erroPadraoB1(x, y);
+        System.out.println("Teste para a inclinação da reta");
+        return TestesHipoteses.concluir("beta1", "0", tipo, "t", x.length - 2, 0, estat, significancia);
+    }
+
+    public static double[] intervaloInclinacao(double[] x, double[] y, double confianca) {
+        confianca = Distribuicoes.nivel(confianca);
+        double alfa = 1 - confianca;
+        double[] c = coeficientes(x, y);
+        double sb1 = erroPadraoB1(x, y);
+        double t = Distribuicoes.tInversa(1 - alfa / 2, x.length - 2);
+        String info = "Distribuição escolhida: t de Student (gl = " + (x.length - 2) + ", valor crítico = " + f(t) + ")\nErro padrão de b1: " + f(sb1);
+        double[] r = IntervalosConfianca.resultado("IC para a inclinação (beta1)", info, c[1], t * sb1, confianca);
+        if (r[2] > 0 || r[3] < 0) {
+            System.out.println("O intervalo não inclui o zero: rejeita H0 (beta1 = 0)");
+        } else {
+            System.out.println("O intervalo inclui o zero: não rejeita H0 (beta1 = 0)");
+        }
+        System.out.println();
+        return r;
+    }
+
+    public static double[] coeficientes(double[] x, double[] y) {
+        int n = x.length;
+        double sx = 0;
+        double sy = 0;
+        double sxy = 0;
+        double sx2 = 0;
+        double sy2 = 0;
+        for (int i = 0; i < n; i++) {
+            sx = sx + x[i];
+            sy = sy + y[i];
+            sxy = sxy + x[i] * y[i];
+            sx2 = sx2 + x[i] * x[i];
+            sy2 = sy2 + y[i] * y[i];
+        }
+        double b1 = (n * sxy - sx * sy) / (n * sx2 - sx * sx);
+        double b0 = (sy - b1 * sx) / n;
+        double sqTot = sy2 - (sy * sy) / n;
+        double sqe = sy2 - b0 * sy - b1 * sxy;
+        double r2 = (sqTot - sqe) / sqTot;
+        double r = (n * sxy - sx * sy) / (Math.sqrt(n * sx2 - sx * sx) * Math.sqrt(n * sy2 - sy * sy));
+        return new double[]{b0, b1, sqTot, sqe, r2, r};
+    }
+
+    public static double erroPadraoB1(double[] x, double[] y) {
+        int n = x.length;
+        double sx = 0;
+        double sx2 = 0;
+        for (int i = 0; i < n; i++) {
+            sx = sx + x[i];
+            sx2 = sx2 + x[i] * x[i];
+        }
+        double sqe = coeficientes(x, y)[3];
+        return Math.sqrt(sqe / (n - 2)) * Math.sqrt(n / (n * sx2 - sx * sx));
+    }
+
+    public static String classificar(double r) {
+        double a = Math.abs(r);
+        if (r == 0) {
+            return "ausência de correlação";
+        }
+        String tipo;
+        if (a < 0.4) {
+            tipo = "fraca";
+        } else if (a < 0.8) {
+            tipo = "moderada";
+        } else {
+            tipo = "forte";
+        }
+        if (r > 0) {
+            return "correlação positiva " + tipo;
+        }
+        return "correlação negativa " + tipo;
+    }
+
+    public static String f(double v) {
+        return String.format("%.4f", v);
+    }
+}
